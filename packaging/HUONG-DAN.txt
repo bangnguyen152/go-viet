@@ -1,0 +1,36 @@
+GÕ VIỆT - BỘ GÕ TIẾNG VIỆT (BẢN PORTABLE)
+
+CÁCH DÙNG
+1. Giải nén cả thư mục ra chỗ cố định, ví dụ thư mục Documents.
+   Đừng chạy thẳng trong file zip.
+2. Thoát UniKey, EVKey hoặc OpenKey nếu đang mở.
+3. Bấm đúp go-viet.exe. App không hiện cửa sổ, chỉ có icon chữ V đỏ cạnh
+   đồng hồ. Không thấy thì bấm mũi tên ^.
+
+BẬT TẮT
+- Bấm vào icon hoặc nhấn Ctrl + Shift.
+- V đỏ: đang gõ tiếng Việt. E xám: đang gõ tiếng Anh.
+
+CÀI ĐẶT VÀ GÕ TẮT
+- Bấm chuột phải vào icon, chọn "Cài đặt và gõ tắt...".
+- Muốn mở máy là có bộ gõ: ở mục "Mở cùng Windows", chọn Thường.
+- Nếu chuyển thư mục sang chỗ khác, hãy chọn lại mục này.
+
+GÕ TELEX
+- Dấu: s sắc, f huyền, r hỏi, x ngã, j nặng, z bỏ dấu.
+- Chữ: aa â, aw ă, ee ê, oo ô, ow ơ, uw ư, dd đ.
+- Gõ dấu ở cuối từ cũng được: diepej ra diệp.
+- Gõ lặp phím để bỏ dấu: ass ra as.
+
+KHI WINDOWS CẢNH BÁO
+App chưa ký số nên Windows có thể hiện "Windows protected your PC".
+Chỉ bấm More info rồi Run anyway nếu bạn nhận file trực tiếp từ người quen
+đã gửi. Nếu phần mềm diệt virus chặn, hãy hỏi lại người gửi, đừng tắt nó.
+
+RIÊNG TƯ
+App không kết nối mạng và không lưu lại những gì bạn gõ.
+
+XOÁ APP
+1. Trong "Cài đặt và gõ tắt...", ở mục "Mở cùng Windows", chọn Tắt.
+2. Bấm chuột phải vào icon, chọn Thoát.
+3. Xoá thư mục này và thư mục %APPDATA%\Go Viet (chứa cài đặt, gõ tắt).

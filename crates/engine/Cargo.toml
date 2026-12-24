@@ -1,0 +1,9 @@
+[package]
+name = "go-viet-engine"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Platform-independent Vietnamese Telex composition engine"
+
+[lints]
+workspace = true

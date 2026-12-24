@@ -1,0 +1,4 @@
+# Link the C runtime into the program, so it runs on PCs without the
+# Visual C++ Redistributable. scripts/package.ps1 repeats this flag.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
