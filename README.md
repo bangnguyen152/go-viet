@@ -2,7 +2,13 @@
 
 Bộ gõ tiếng Việt cho Windows 11, chạy ở khay hệ thống.
 
-## Chạy
+![Bảng cài đặt của Gõ Việt: phím dấu, ô gõ thử, kiểu gõ, đặt dấu, mở cùng Windows, gõ tắt và nút kiểm tra bản mới](docs/cai-dat.png)
+
+## Tải về
+
+Tải `GoViet-…-portable.zip` ở [bản mới nhất](https://github.com/bangnguyen152/go-viet/releases/latest), giải nén ra chỗ cố định rồi mở `go-viet.exe`. Không cần cài đặt. App chưa ký số nên Windows có thể cảnh báo khi mở lần đầu.
+
+## Chạy từ mã nguồn
 
 ```powershell
 cargo build --release
@@ -95,4 +101,8 @@ Chỉ kết nối mạng khi bấm "Kiểm tra bản mới", từ tiến trình 
 2. Bắt phím và icon ở khay hệ thống (xong)
 3. Bảng cài đặt và gõ tắt (xong)
 4. Bản portable (xong)
-5. Nút cập nhật (xong phần app, chờ phát hành bản đầu)
+5. Nút cập nhật (xong)
+
+## Giấy phép
+
+[MIT](LICENSE)

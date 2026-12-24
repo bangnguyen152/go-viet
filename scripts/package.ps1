@@ -31,6 +31,7 @@ $folder = "$target\GoViet"
 if (Test-Path $folder) { Remove-Item -Recurse $folder }
 New-Item -ItemType Directory -Force $folder, "$root\dist" | Out-Null
 Copy-Item $program $folder
+Copy-Item "$root\LICENSE" "$folder\LICENSE.txt"
 # Notepad on older Windows needs the BOM and CRLF.
 $guide = [IO.File]::ReadAllText("$root\packaging\HUONG-DAN.txt") -replace "`r?`n", "`r`n"
 [IO.File]::WriteAllText("$folder\HUONG-DAN.txt", $guide, (New-Object Text.UTF8Encoding $true))
