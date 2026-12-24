@@ -41,6 +41,11 @@ pub fn refresh() {
     ENABLED.store(schtasks(&["/Query", "/TN", TASK]), Relaxed);
 }
 
+/// Starts the installed copy now. Needs an elevated caller.
+pub fn start() -> bool {
+    schtasks(&["/Run", "/TN", TASK])
+}
+
 /// Runs the elevated helper. On success after enabling, the task has already
 /// started the installed copy, which waits for this instance to exit.
 pub fn set_enabled(window: HWND, enabled: bool) -> bool {
@@ -84,7 +89,7 @@ fn install(user: &str) -> Option<()> {
     fs::write(&definition, bytes).ok()?;
     let created = schtasks(&["/Create", "/F", "/TN", TASK, "/XML", definition.to_str()?]);
     let _ = fs::remove_file(&definition);
-    (created && schtasks(&["/Run", "/TN", TASK])).then_some(())
+    (created && start()).then_some(())
 }
 
 fn remove() -> bool {
@@ -126,7 +131,7 @@ fn schtasks(args: &[&str]) -> bool {
         .is_ok_and(|status| status.success())
 }
 
-fn run_elevated(window: HWND, arguments: &str) -> bool {
+pub fn run_elevated(window: HWND, arguments: &str) -> bool {
     let Ok(path) = std::env::current_exe() else {
         return false;
     };

@@ -4,6 +4,7 @@
 mod admin_task;
 mod autostart;
 mod dialog;
+mod download;
 mod hook;
 mod hotkey;
 mod icon;
@@ -15,6 +16,7 @@ mod settings;
 mod settings_window;
 mod state;
 mod tray;
+mod update;
 mod win;
 
 use windows_sys::Win32::Foundation::{WAIT_ABANDONED, WAIT_OBJECT_0};
@@ -27,6 +29,8 @@ use windows_sys::Win32::UI::HiDpi::{
 pub const RESTART_FLAG: &str = "--restart";
 /// Opens the settings window instead of the tray program.
 pub const SETTINGS_FLAG: &str = "--settings";
+/// With `SETTINGS_FLAG`: the window reopens after an update.
+pub const UPDATED_FLAG: &str = "--updated";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -35,9 +39,18 @@ fn main() {
     {
         std::process::exit(admin_task::run_helper(flag, user));
     }
+    match &args[..] {
+        [flag, version] if flag == update::SELF_CHECK_FLAG => {
+            std::process::exit(i32::from(version != update::VERSION));
+        }
+        [flag, folder] if flag == update::INSTALL_FLAG => {
+            std::process::exit(update::run_helper(folder));
+        }
+        _ => {}
+    }
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     if args.iter().any(|arg| arg == SETTINGS_FLAG) {
-        settings_window::run();
+        settings_window::run(args.iter().any(|arg| arg == UPDATED_FLAG));
         return;
     }
     let restarting = args.iter().any(|arg| arg == RESTART_FLAG);

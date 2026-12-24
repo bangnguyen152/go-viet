@@ -22,13 +22,18 @@ GÕ TELEX
 - Gõ dấu ở cuối từ cũng được: diepej ra diệp.
 - Gõ lặp phím để bỏ dấu: ass ra as.
 
+CẬP NHẬT
+- Trong "Cài đặt và gõ tắt...", bấm "Kiểm tra bản mới".
+- App chỉ cài bản có chữ ký đúng. Gõ tắt và cài đặt được giữ nguyên.
+
 KHI WINDOWS CẢNH BÁO
 App chưa ký số nên Windows có thể hiện "Windows protected your PC".
 Chỉ bấm More info rồi Run anyway nếu bạn nhận file trực tiếp từ người quen
 đã gửi. Nếu phần mềm diệt virus chặn, hãy hỏi lại người gửi, đừng tắt nó.
 
 RIÊNG TƯ
-App không kết nối mạng và không lưu lại những gì bạn gõ.
+App không lưu lại những gì bạn gõ. App chỉ kết nối mạng khi bạn bấm
+"Kiểm tra bản mới"; lúc đó nó tải từ GitHub và không gửi chữ bạn gõ đi đâu.
 
 XOÁ APP
 1. Trong "Cài đặt và gõ tắt...", ở mục "Mở cùng Windows", chọn Tắt.

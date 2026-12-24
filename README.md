@@ -25,12 +25,12 @@ Cài đặt lưu ở `%APPDATA%\Go Viet\settings.json`, dạng chữ thường k
 
 Chạy quyền thường thì gõ được ở hầu hết ứng dụng, trừ ứng dụng đang chạy quyền Administrator: Windows không cho bộ gõ thấy phím ở đó.
 
-Mục "Khởi động cùng Windows, quyền Administrator" hỏi UAC một lần, chép chương trình vào `C:\Program Files\Go Viet`, rồi tạo tác vụ `GoViet` trong Task Scheduler. Phải chép vì file nằm ở thư mục thường có thể bị chương trình khác thay để chiếm quyền admin. Sau khi build bản mới, tắt rồi bật lại mục này từ bản mới để cập nhật.
+Mục "Khởi động cùng Windows, quyền Administrator" hỏi UAC một lần, chép chương trình vào `C:\Program Files\Go Viet`, rồi tạo tác vụ `GoViet` trong Task Scheduler. Phải chép vì file nằm ở thư mục thường có thể bị chương trình khác thay để chiếm quyền admin. Khi cập nhật, Windows hỏi UAC thêm một lần.
 
 ## Cấu trúc
 
 - `crates/engine`: bộ xử lý chữ, không phụ thuộc Windows hay thư viện ngoài. Nhận từng phím, trả về số ký tự cần xoá và chữ cần chèn.
-- `crates/app`: bắt phím, chèn chữ, icon ở khay và bảng cài đặt (chạy ở tiến trình riêng). Giao diện vẽ trên control gốc của Windows; không dùng WebView2 vì nó tự gửi dữ liệu chẩn đoán cho Microsoft. Thư viện ngoài: `windows-sys`, `serde`, `serde_json`.
+- `crates/app`: bắt phím, chèn chữ, icon ở khay và bảng cài đặt (chạy ở tiến trình riêng). Giao diện vẽ trên control gốc của Windows; không dùng WebView2 vì nó tự gửi dữ liệu chẩn đoán cho Microsoft. Thư viện ngoài: `windows-sys`, `serde`, `serde_json`, `minisign-verify`.
 
 ## Đóng gói bản portable
 
@@ -41,6 +41,24 @@ powershell -ExecutionPolicy Bypass -File scripts\package.ps1
 Tạo `dist\GoViet-<phiên bản>-portable.zip` gồm chương trình và hướng dẫn cho người dùng, kèm mã SHA-256. Script dừng nếu file còn chứa tên tài khoản của máy build hoặc cần Visual C++ Redistributable.
 
 Bản này chưa ký số, nên SmartScreen có thể cảnh báo trên máy khác. "Portable" nghĩa là không cần cài; cài đặt vẫn lưu ở `%APPDATA%`, không đi theo thư mục.
+
+## Cập nhật và phát hành
+
+App tải `update.json` và chữ ký của nó từ bản mới nhất trên GitHub Releases. Chỉ khi chữ ký khớp với khoá công khai có sẵn trong app, phiên bản mới hơn và SHA-256 của `go-viet.exe` đúng thì mới ghi file. Bản mới phải chạy thử được trước khi thay bản cũ; nếu khay không lên trong 15 giây thì bản cũ được đưa lại.
+
+Phát hành bản mới:
+
+1. Tăng `version` trong `crates/app/Cargo.toml`, chạy `cargo check` để cập nhật `Cargo.lock`.
+2. Thêm mục `## vX.Y.Z` vào `CHANGELOG.md`. Dòng đầu hiện trong app.
+3. Commit, rồi đẩy tag `vX.Y.Z`. GitHub Actions chạy test, build, ký và đăng.
+
+Khoá bí mật nằm trong secret `GO_VIET_SIGNING_KEY` của repo, khoá công khai là `packaging/update.pub`. Chưa có `update.pub` thì nút cập nhật báo không có chức năng này. Mất khoá thì các bản đã cài không cập nhật được nữa; lộ khoá thì người khác phát hành được bản giả, vì vậy tài khoản GitHub cần bật xác thực hai bước.
+
+Thử toàn bộ luồng với máy chủ và khoá giả trên máy này, gồm cả bản giả mạo và bản hỏng (thoát bộ gõ trước):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\check-update.ps1
+```
 
 ## Chạy test
 
@@ -69,7 +87,7 @@ Cần Rust 1.85 trở lên (edition 2024) và Visual Studio Build Tools có Wind
 
 ## Riêng tư
 
-Không kết nối mạng. Chỉ giữ từ đang gõ trong bộ nhớ và xoá khi hết từ; không ghi phím ra file hay log. Chỉ cài đặt và danh sách gõ tắt được lưu.
+Chỉ kết nối mạng khi bấm "Kiểm tra bản mới", từ tiến trình của bảng cài đặt, tới GitHub Releases. GitHub thấy địa chỉ IP như khi mở một trang web; không có dữ liệu nào khác được gửi. Chỉ giữ từ đang gõ trong bộ nhớ và xoá khi hết từ; không ghi phím ra file hay log. Chỉ cài đặt và danh sách gõ tắt được lưu.
 
 ## Lộ trình
 
@@ -77,3 +95,4 @@ Không kết nối mạng. Chỉ giữ từ đang gõ trong bộ nhớ và xoá 
 2. Bắt phím và icon ở khay hệ thống (xong)
 3. Bảng cài đặt và gõ tắt (xong)
 4. Bản portable (xong)
+5. Nút cập nhật (xong phần app, chờ phát hành bản đầu)

@@ -5,8 +5,10 @@
 use std::cell::RefCell;
 use std::fs;
 use std::path::PathBuf;
+use std::process::Command;
 use std::ptr::{null, null_mut};
 use std::thread;
+use std::time::Duration;
 
 use go_viet_engine::{MAX_TEXT_LEN, Shortcuts};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -22,17 +24,22 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use crate::messages::*;
+use crate::update::{self, Offer};
 use crate::win::{from_wide, wide};
-use crate::{admin_task, autostart, dialog, icon, keycap, settings};
+use crate::{
+    SETTINGS_FLAG, UPDATED_FLAG, admin_task, autostart, dialog, icon, keycap, settings, tray,
+};
 
 /// Client size at 96 DPI.
 const SIZE: (i32, i32) = (820, 660);
-const MIN_SIZE: (i32, i32) = (720, 610);
+const MIN_SIZE: (i32, i32) = (720, 680);
 const MAX_IMPORT_BYTES: u64 = 1 << 20;
 const MESSAGE_TIMEOUT_MS: u32 = 10_000;
 
 /// The elevated helper finished. wparam: success, lparam: `Startup` wanted.
 const WM_STARTUP_DONE: u32 = WM_APP + 21;
+/// lparam: a boxed `UpdateEvent` from the worker thread.
+const WM_UPDATE: u32 = WM_APP + 22;
 
 // Enter and Escape arrive as these two standard identifiers.
 const SAVE: i32 = IDOK;
@@ -54,6 +61,8 @@ const IMPORT: i32 = 144;
 const EXPORT: i32 = 145;
 const STATUS: i32 = 150;
 const UNDO: i32 = 151;
+const UPDATE: i32 = 160;
+const VERSION: i32 = 161;
 const TITLE_KEYS: i32 = 200;
 const TITLE_TRY: i32 = 201;
 const TITLE_METHOD: i32 = 202;
@@ -74,6 +83,8 @@ const TONES: [(&str, &str, Option<char>); 6] = [
     ("z", "a", None),
 ];
 
+const CHECK_CAPTION: &str = "Kiểm tra bản mới";
+
 const EMPTY_LIST: &str = "Chưa có gõ tắt nào.\nThử thêm vn thành Việt Nam, rồi gõ vn và dấu cách.";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -93,6 +104,11 @@ struct Fonts {
     tone: HFONT,
 }
 
+enum UpdateEvent {
+    Checked(Result<Option<Offer>, update::Error>),
+    Installed(Result<(), update::Error>),
+}
+
 /// Never hold a borrow while sending messages: they come back in here.
 struct App {
     dpi: i32,
@@ -105,6 +121,8 @@ struct App {
     shortcuts: Vec<(String, String)>,
     editing: Option<String>,
     deleted: Option<(String, String)>,
+    /// Files are being replaced: the window must stay open.
+    installing: bool,
 }
 
 thread_local! {
@@ -131,7 +149,16 @@ fn load_fonts(dpi: i32) -> Fonts {
     }
 }
 
-pub fn run() {
+pub fn run(updated: bool) {
+    if updated {
+        // The window of the old version is closing.
+        for _ in 0..50 {
+            if find(SETTINGS_CLASS).is_none() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+    }
     if let Some(window) = find(SETTINGS_CLASS) {
         unsafe {
             if IsIconic(window) != 0 {
@@ -155,6 +182,7 @@ pub fn run() {
             shortcuts: Vec::new(),
             editing: None,
             deleted: None,
+            installing: false,
         }));
         let window = create_window(dpi as u32);
         if window.is_null() {
@@ -164,6 +192,10 @@ pub fn run() {
         apply_fonts(window);
         layout(window);
         refresh(window, "");
+        if updated {
+            update::clean_up();
+            say(window, &format!("Đã cập nhật lên bản {}.", update::VERSION));
+        }
         ShowWindow(window, SW_SHOWNORMAL);
         SetForegroundWindow(window);
         SetFocus(item(window, TRY));
@@ -186,7 +218,7 @@ fn key_pressed(window: HWND, vk: u16) -> bool {
     let focus = unsafe { GetFocus() };
     let id = unsafe { GetDlgCtrlID(focus) };
     match vk {
-        VK_RETURN if matches!(id, TOGGLE | DELETE | IMPORT | EXPORT | UNDO) => {
+        VK_RETURN if matches!(id, TOGGLE | DELETE | IMPORT | EXPORT | UNDO | UPDATE) => {
             unsafe { SendMessageW(focus, BM_CLICK, 0, 0) };
             true
         }
@@ -309,6 +341,8 @@ fn create_controls(window: HWND) {
         HINT_START,
         "Admin gõ được cả trong ứng dụng chạy quyền Administrator. Windows chỉ hỏi một lần khi bật.",
     );
+    label(VERSION, concat!("Phiên bản ", env!("APP_VERSION")));
+    button(UPDATE, CHECK_CAPTION);
     label(TITLE_SHORTCUTS, "Gõ tắt");
     label(LABEL_KEY, "Gõ");
     field(KEY);
@@ -359,7 +393,7 @@ fn apply_fonts(window: HWND) {
         ),
         (fonts.bold, &[TITLE_TRY]),
         (fonts.large, &[TRY]),
-        (fonts.small, &[HINT_START, LABEL_KEY, LABEL_TEXT]),
+        (fonts.small, &[VERSION, HINT_START, LABEL_KEY, LABEL_TEXT]),
         (fonts.text, &[KEY, TEXT, STATUS, LIST]),
     ] {
         for &id in ids {
@@ -452,7 +486,7 @@ fn layout(window: HWND) {
     row(&[MODERN, CLASSIC], 349, 56);
     place(TITLE_START, area(edge, px(422), left_width, px(24)));
     row(&[START_OFF, START_NORMAL, START_ADMIN], 449, 40);
-    place(HINT_START, area(edge, px(496), left_width, px(56)));
+    place(HINT_START, area(edge, px(496), left_width, px(38)));
 
     place(TITLE_SHORTCUTS, area(right, px(222), right_width, px(24)));
     place(LABEL_KEY, area(right, px(250), px(90), px(20)));
@@ -462,6 +496,16 @@ fn layout(window: HWND) {
     place(
         LIST,
         area(right, px(322), right_width, buttons - px(10) - px(322)),
+    );
+    place(UPDATE, area(edge, buttons, px(150), px(40)));
+    place(
+        VERSION,
+        area(
+            edge + px(164),
+            buttons + px(10),
+            left_width - px(164),
+            px(20),
+        ),
     );
     place(IMPORT, area(right, buttons, px(116), px(40)));
     place(EXPORT, area(right + px(124), buttons, px(112), px(40)));
@@ -512,7 +556,7 @@ unsafe extern "system" fn window_proc(
             WM_ERASEBKGND => return 1,
             WM_CTLCOLORSTATIC | WM_CTLCOLORBTN | WM_CTLCOLORLISTBOX => {
                 let id = GetDlgCtrlID(lparam as HWND);
-                let ink = if id == HINT_START {
+                let ink = if matches!(id, HINT_START | VERSION) {
                     keycap::SOFT
                 } else {
                     keycap::INK
@@ -528,6 +572,10 @@ unsafe extern "system" fn window_proc(
             }
             WM_REFRESH => refresh(window, ""),
             WM_STARTUP_DONE => finish_startup(window, wparam != 0, lparam),
+            WM_UPDATE => update_event(window, *Box::from_raw(lparam as *mut UpdateEvent)),
+            WM_CLOSE if app(|a| a.installing) => {
+                say(window, "Đang cập nhật, chờ một chút rồi hãy đóng.");
+            }
             WM_TIMER => say(window, ""),
             WM_SIZE if wparam as u32 != SIZE_MINIMIZED => layout(window),
             WM_GETMINMAXINFO => {
@@ -756,6 +804,7 @@ fn clicked(window: HWND, id: i32) {
         CANCEL => edit(window, None),
         DELETE => delete_selected(window),
         UNDO => undo(window),
+        UPDATE => check_for_update(window),
         IMPORT => {
             if let Some(path) = dialog::open(window) {
                 import(window, path);
@@ -1002,21 +1051,10 @@ fn finish_startup(window: HWND, ok: bool, wanted: isize) {
     refresh(window, "Đã đổi cách khởi động.");
 }
 
-fn ask_vietnamese() -> Option<bool> {
-    let tray = find(TRAY_CLASS)?;
-    let mut answer = 0;
-    unsafe { SendMessageTimeoutW(tray, WM_QUERY, 0, 0, SMTO_ABORTIFHUNG, 500, &mut answer) };
-    match answer as isize {
-        ANSWER_ON => Some(true),
-        ANSWER_OFF => Some(false),
-        _ => None,
-    }
-}
-
 /// Shows the current state everywhere. An empty message keeps the last one.
 fn refresh(window: HWND, message: &str) {
     let settings = settings::load();
-    let vietnamese = ask_vietnamese();
+    let vietnamese = tray::ask_vietnamese();
     let startup = current_startup();
     app(|a| a.vietnamese = vietnamese);
 
@@ -1069,5 +1107,100 @@ fn fill_list(window: HWND, shortcuts: Vec<(String, String)>) {
     }
     if app(|a| a.editing.is_none()) {
         edit(window, None);
+    }
+}
+
+/// Runs slow work on another thread and brings the result back as a message.
+fn in_background(window: HWND, work: impl FnOnce(HWND) -> UpdateEvent + Send + 'static) {
+    let target = window as usize;
+    thread::spawn(move || {
+        let window = target as HWND;
+        let event = Box::into_raw(Box::new(work(window)));
+        unsafe {
+            if PostMessageW(window, WM_UPDATE, 0, event as isize) == 0 {
+                drop(Box::from_raw(event));
+            }
+        }
+    });
+}
+
+/// The caption shows progress; the button works again when there is none.
+fn show_progress(window: HWND, progress: Option<&str>) {
+    let button = item(window, UPDATE);
+    set_text(button, progress.unwrap_or(CHECK_CAPTION));
+    unsafe {
+        EnableWindow(button, progress.is_none().into());
+        InvalidateRect(button, null(), 0);
+    }
+}
+
+fn check_for_update(window: HWND) {
+    say(window, "");
+    show_progress(window, Some("Đang kiểm tra…"));
+    in_background(window, |_| UpdateEvent::Checked(update::check()));
+}
+
+fn update_event(window: HWND, event: UpdateEvent) {
+    match event {
+        UpdateEvent::Checked(Ok(Some(offer))) if wants(window, &offer) => {
+            app(|a| a.installing = true);
+            show_progress(window, Some("Đang cập nhật…"));
+            in_background(window, move |window| {
+                UpdateEvent::Installed(update::install(window, &offer))
+            });
+            return;
+        }
+        UpdateEvent::Checked(Ok(Some(_))) => {}
+        UpdateEvent::Checked(Ok(None)) => say(window, "Bạn đang dùng bản mới nhất."),
+        UpdateEvent::Installed(Ok(())) => {
+            app(|a| a.installing = false);
+            // This file is the new version by now.
+            if let Ok(program) = std::env::current_exe() {
+                let _ = Command::new(program)
+                    .args([SETTINGS_FLAG, UPDATED_FLAG])
+                    .spawn();
+            }
+            unsafe { DestroyWindow(window) };
+            return;
+        }
+        UpdateEvent::Checked(Err(error)) | UpdateEvent::Installed(Err(error)) => {
+            app(|a| a.installing = false);
+            say(window, explain(&error));
+        }
+    }
+    show_progress(window, None);
+    refresh(window, "");
+}
+
+fn wants(window: HWND, offer: &Offer) -> bool {
+    let text = format!(
+        "Có bản {} (bạn đang dùng {}).\n\n{}\n\nCập nhật ngay? Gõ tắt và cài đặt được giữ nguyên.",
+        offer.version(),
+        update::VERSION,
+        offer.notes(),
+    );
+    let answer = unsafe {
+        MessageBoxW(
+            window,
+            wide(&text).as_ptr(),
+            wide("Gõ Việt").as_ptr(),
+            MB_YESNO | MB_ICONINFORMATION,
+        )
+    };
+    answer == IDYES
+}
+
+fn explain(error: &update::Error) -> &'static str {
+    match error {
+        update::Error::SwitchedOff => "Bản này không có chức năng cập nhật.",
+        update::Error::Offline => "Chưa kết nối được. Hãy kiểm tra mạng rồi thử lại.",
+        update::Error::NothingPublished => "Chưa có bản nào được phát hành.",
+        update::Error::Untrusted => {
+            "Bản tải về không đúng chữ ký nên đã bỏ, app chưa thay đổi. Hãy thử lại sau."
+        }
+        update::Error::DoesNotRun => "Bản mới không chạy được trên máy này nên đã giữ lại bản cũ.",
+        update::Error::NotInstalled => {
+            "Chưa thay được file. Nếu Windows hỏi quyền, hãy bấm Yes rồi thử lại."
+        }
     }
 }

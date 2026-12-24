@@ -15,16 +15,16 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, ChangeWindowMessageFilterEx, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
     DestroyIcon, DestroyMenu, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW,
     MF_CHECKED, MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, MSGFLT_ALLOW, PostMessageW,
-    PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SM_CXSMICON, SW_SHOWNORMAL,
-    SetForegroundWindow, SetMenuDefaultItem, TPM_BOTTOMALIGN, TPM_NONOTIFY, TPM_RETURNCMD,
-    TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WM_APP, WM_CLOSE, WM_CONTEXTMENU,
-    WM_DESTROY, WM_DPICHANGED, WM_USER, WNDCLASSW,
+    PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SM_CXSMICON, SMTO_ABORTIFHUNG,
+    SW_SHOWNORMAL, SendMessageTimeoutW, SetForegroundWindow, SetMenuDefaultItem, TPM_BOTTOMALIGN,
+    TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WM_APP,
+    WM_CLOSE, WM_CONTEXTMENU, WM_DESTROY, WM_DPICHANGED, WM_USER, WNDCLASSW,
 };
 
 use crate::messages::*;
 use crate::settings::Settings;
 use crate::win::{copy_wide, wide};
-use crate::{admin_task, autostart, hook, icon, process, state};
+use crate::{admin_task, autostart, hook, icon, process, state, update};
 
 const ICON_ID: u32 = 1;
 const WM_TRAY: u32 = WM_APP + 1;
@@ -76,6 +76,7 @@ pub fn run() {
         if window.is_null() {
             return;
         }
+        update::clean_up();
         state::reload();
         // The settings window runs without administrator rights.
         for message in [
@@ -378,4 +379,17 @@ fn save(window: HWND, change: impl FnOnce(&mut Settings)) {
         };
     }
     post(SETTINGS_CLASS, WM_REFRESH, 0, 0);
+}
+
+/// Asks the running tray program, from another process, whether Vietnamese is
+/// on. `None` if it is not running or does not answer.
+pub fn ask_vietnamese() -> Option<bool> {
+    let tray = find(TRAY_CLASS)?;
+    let mut answer = 0;
+    unsafe { SendMessageTimeoutW(tray, WM_QUERY, 0, 0, SMTO_ABORTIFHUNG, 500, &mut answer) };
+    match answer as isize {
+        ANSWER_ON => Some(true),
+        ANSWER_OFF => Some(false),
+        _ => None,
+    }
 }

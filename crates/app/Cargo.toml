@@ -7,6 +7,7 @@ description = "Vietnamese input method for Windows that lives in the system tray
 
 [dependencies]
 go-viet-engine = { path = "../engine" }
+minisign-verify = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
@@ -19,6 +20,8 @@ features = [
     "Win32_Graphics_Gdi",
     "Win32_Graphics_GdiPlus",
     "Win32_Security",
+    "Win32_Networking_WinHttp",
+    "Win32_Security_Cryptography",
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_Com",
     "Win32_System_LibraryLoader",
@@ -38,5 +41,12 @@ features = [
 [lints.clippy]
 all = { level = "warn", priority = -1 }
 
+[features]
+# Only for scripts/check-update.ps1: update from a local server with a test key.
+update-test = []
+
 [build-dependencies]
 winresource = "0.1"
+
+[dev-dependencies]
+minisign = "0.11.0"
