@@ -1014,6 +1014,10 @@ fn enable_startup(window: HWND, enabled: bool) {
 fn set_startup(window: HWND, wanted: Startup) {
     let current = current_startup();
     if wanted == current {
+        if wanted != Startup::Normal {
+            // Another copy of the program may have left an entry.
+            autostart::set_enabled(false);
+        }
         return;
     }
     if wanted != Startup::Admin && current != Startup::Admin {
@@ -1039,9 +1043,7 @@ fn finish_startup(window: HWND, ok: bool, wanted: isize) {
         return refresh(window, message);
     }
     let normal = wanted == Startup::Normal as isize;
-    if normal != autostart::is_enabled() {
-        autostart::set_enabled(normal);
-    }
+    autostart::set_enabled(normal);
     if wanted == Startup::Admin as isize {
         // The installed copy is waiting for the old one to exit.
         post(TRAY_CLASS, WM_HAND_OVER, 0, 0);

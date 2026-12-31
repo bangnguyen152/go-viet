@@ -27,6 +27,8 @@ use windows_sys::Win32::UI::HiDpi::{
 
 /// Passed when the app relaunches itself: wait for the old instance to exit.
 pub const RESTART_FLAG: &str = "--restart";
+/// Started by Windows at sign-in: never open a window.
+pub const STARTUP_FLAG: &str = "--startup";
 /// Opens the settings window instead of the tray program.
 pub const SETTINGS_FLAG: &str = "--settings";
 /// With `SETTINGS_FLAG`: the window reopens after an update.
@@ -54,9 +56,10 @@ fn main() {
         return;
     }
     let restarting = args.iter().any(|arg| arg == RESTART_FLAG);
+    let at_startup = args.iter().any(|arg| arg == STARTUP_FLAG);
     if !acquire_single_instance(if restarting { 10_000 } else { 0 }) {
         // Opening the program again is a request to see something.
-        if !restarting {
+        if !restarting && !at_startup {
             process::launch_settings();
         }
         return;

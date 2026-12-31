@@ -91,6 +91,7 @@ pub fn run() {
         add_icon(window);
         hook::start(window, WM_SWITCHED);
         admin_task::refresh();
+        autostart::tidy(admin_task::is_enabled());
         post(SETTINGS_CLASS, WM_REFRESH, 0, 0);
         if let Some(name) = process::other_input_method() {
             warn(
@@ -348,9 +349,7 @@ unsafe fn toggle_admin_autostart(window: HWND) {
                 "Hãy chọn lại và bấm Yes khi Windows hỏi quyền Administrator.",
             );
         } else if enable {
-            if autostart::is_enabled() {
-                autostart::set_enabled(false);
-            }
+            autostart::set_enabled(false);
             // The installed copy is waiting to take over.
             DestroyWindow(window);
         }
